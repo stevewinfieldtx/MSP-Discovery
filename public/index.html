@@ -42,15 +42,33 @@ body{background:#030712;color:#e5e7eb;font-family:Inter,system-ui,sans-serif}
 
 <!-- ENGINE TAB -->
 <div id="page-engine">
-  <!-- START/STOP -->
-  <div class="flex items-center gap-4 mb-6">
-    <button onclick="startEngine()" id="btn-start" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition flex items-center gap-2">
-      <span class="text-lg">▶</span> START DISCOVERY
-    </button>
-    <button onclick="stopEngine()" id="btn-stop" class="hidden px-6 py-3 rounded-xl bg-red-600/80 hover:bg-red-500 text-white font-bold text-sm transition flex items-center gap-2">
-      <span class="text-lg">■</span> STOP
-    </button>
-    <div id="current-task" class="text-xs text-gray-500 flex-1"></div>
+  <!-- CONTROLS -->
+  <div class="bg-gray-900/40 border border-gray-800/40 rounded-xl p-5 mb-5">
+    <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-3">Select Strategies</div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+      <label class="flex items-center gap-2 bg-gray-800/40 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-gray-800/60 transition">
+        <input type="checkbox" value="1" checked class="rounded strat-cb accent-amber-500">
+        <div><div class="text-xs text-white font-medium">PE Platform Map</div><div class="text-[10px] text-gray-500">103 MSPs • Free</div></div>
+      </label>
+      <label class="flex items-center gap-2 bg-gray-800/40 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-gray-800/60 transition">
+        <input type="checkbox" value="4" class="rounded strat-cb accent-amber-500">
+        <div><div class="text-xs text-white font-medium">Google Maps</div><div class="text-[10px] text-gray-500">250 tasks • ~$8</div></div>
+      </label>
+      <label class="flex items-center gap-2 bg-gray-800/40 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-gray-800/60 transition">
+        <input type="checkbox" value="3" checked class="rounded strat-cb accent-amber-500">
+        <div><div class="text-xs text-white font-medium">Job Boards</div><div class="text-[10px] text-gray-500">2 tasks • Free</div></div>
+      </label>
+      <label class="flex items-center gap-2 bg-gray-800/40 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-gray-800/60 transition">
+        <input type="checkbox" value="8" checked class="rounded strat-cb accent-amber-500">
+        <div><div class="text-xs text-white font-medium">Cert Transparency</div><div class="text-[10px] text-gray-500">5 tasks • Free</div></div>
+      </label>
+    </div>
+    <div class="flex items-center gap-3">
+      <button onclick="startEngine()" id="btn-start" class="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">▶ START</button>
+      <button onclick="skipStrategy()" id="btn-skip" class="hidden px-5 py-2.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white font-medium text-sm transition">⏭ SKIP TO NEXT</button>
+      <button onclick="stopEngine()" id="btn-stop" class="hidden px-5 py-2.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white font-medium text-sm transition">■ STOP ALL</button>
+      <div id="current-task" class="text-xs text-gray-500 flex-1"></div>
+    </div>
   </div>
 
   <!-- LIVE STATS -->
@@ -146,6 +164,7 @@ function renderEngine(){
   lbl.className='text-[10px] '+(on?'text-emerald-400':'text-gray-600');
   document.getElementById('btn-start').classList.toggle('hidden',on);
   document.getElementById('btn-stop').classList.toggle('hidden',!on);
+  document.getElementById('btn-skip').classList.toggle('hidden',!on);
   document.getElementById('current-task').innerHTML=disc.current_task?`<span class="text-amber-400 animate-pulse">⟫</span> <span class="text-gray-300">${disc.current_task}</span>`:'';
   document.getElementById('tasks-remaining').textContent=disc.tasks_remaining?disc.tasks_remaining+' tasks queued':'';
   document.getElementById('page-engine').classList.toggle('engine-on',on);
@@ -243,11 +262,17 @@ function renderTable(){
 }
 
 async function startEngine(){
-  await fetch('/api/discover/start',{method:'POST'});
+  const checked = [...document.querySelectorAll('.strat-cb:checked')].map(cb => parseInt(cb.value));
+  if (!checked.length) { alert('Select at least one strategy'); return; }
+  await fetch('/api/discover/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({strategies:checked})});
   poll();
 }
 async function stopEngine(){
   await fetch('/api/discover/stop',{method:'POST'});
+  poll();
+}
+async function skipStrategy(){
+  await fetch('/api/discover/skip',{method:'POST'});
   poll();
 }
 

@@ -35,6 +35,9 @@ module.exports = {
 
       if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
         console.error('Google Places error:', data.status, data.error_message);
+        if (data.status === 'REQUEST_DENIED' || data.status === 'OVER_QUERY_LIMIT') {
+          throw new Error(`Google Places ${data.status}: ${data.error_message || 'Check API key and enabled APIs'}`);
+        }
         break;
       }
 

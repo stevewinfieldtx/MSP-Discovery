@@ -69,15 +69,26 @@ const orchestrator = new Orchestrator(pool, insertMSP, logRun);
 // ============================================================
 // API: Discovery Control
 // ============================================================
+app.get('/api/discover/strategies', (req, res) => {
+  res.json({ strategies: orchestrator.getStrategies() });
+});
+
 app.post('/api/discover/start', (req, res) => {
+  const { strategies } = req.body || {};
+  const ids = strategies || [1, 4, 3, 8]; // default: all
   if (orchestrator.running) return res.json({ status: 'already_running', ...orchestrator.getStatus() });
-  orchestrator.start(); // fire and forget — runs in background
-  res.json({ status: 'started', ...orchestrator.getStatus() });
+  orchestrator.start(ids);
+  res.json({ status: 'started', strategies: ids, ...orchestrator.getStatus() });
 });
 
 app.post('/api/discover/stop', (req, res) => {
   orchestrator.stop();
-  res.json({ status: 'stopping', ...orchestrator.getStatus() });
+  res.json({ status: 'stopped', ...orchestrator.getStatus() });
+});
+
+app.post('/api/discover/skip', (req, res) => {
+  orchestrator.skip();
+  res.json({ status: 'skipped', ...orchestrator.getStatus() });
 });
 
 app.get('/api/discover/status', (req, res) => {
