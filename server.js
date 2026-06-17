@@ -22,42 +22,10 @@ const webScraper = require('./src/scrapers/web-scraper');
 const jobBoards = require('./src/scrapers/job-boards');
 
 // ============================================================
-// ROOT & HEALTH
+// SERVE DASHBOARD
 // ============================================================
-
-app.get('/', async (req, res) => {
-  let dbStatus = 'disconnected';
-  let mspCount = 0;
-  try {
-    const { rows } = await pool.query('SELECT COUNT(*) AS count FROM msps WHERE is_duplicate = false');
-    mspCount = parseInt(rows[0].count);
-    dbStatus = 'connected';
-  } catch (e) { dbStatus = 'error: ' + e.message; }
-
-  res.json({
-    service: 'MSP Discovery Engine',
-    version: '1.0.0',
-    database: dbStatus,
-    msps_in_database: mspCount,
-    endpoints: {
-      discovery: {
-        'POST /api/discover/pe-map': 'Load 103 PE-owned MSPs (instant)',
-        'POST /api/discover/google-maps': 'Search one city {city, state, query}',
-        'POST /api/discover/google-maps/batch': 'Search multiple cities {cities: [{city,state}]}',
-        'POST /api/discover/job-boards': 'Search job postings {keywords, location}',
-        'POST /api/discover/vendor-directory': 'Scrape partner page {url, vendor_name}',
-        'POST /api/discover/cert-transparency': 'Search crt.sh {organization}',
-        'POST /api/msps': 'Add MSPs manually (array or single)',
-      },
-      read: {
-        'GET /api/stats': 'Dashboard stats + recent runs',
-        'GET /api/msps': 'List MSPs ?category=&state=&confidence=&search=&limit=&offset=',
-        'GET /api/export': 'Export CSV ?category=&state=&confidence=',
-        'GET /api/runs': 'Discovery run history',
-      }
-    }
-  });
-});
+const path = require('path');
+app.use(express.static(path.join(__dirname, 'public')));
 
 // ============================================================
 // CORE: Insert MSP with dedup

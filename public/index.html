@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSP Discovery Engine — WinTech Partners</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { background: #030712; color: #e5e7eb; font-family: Inter, system-ui, sans-serif; }
+  @keyframes pulse-glow { 0%,100% { box-shadow: 0 0 8px rgba(16,185,129,0.3); } 50% { box-shadow: 0 0 20px rgba(16,185,129,0.6); } }
+  .live-dot { animation: pulse-glow 2s infinite; }
+  @keyframes count-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .stat-val { animation: count-in 0.6s ease-out; }
+  .tab-active { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #fbbf24; }
+  .tab-inactive { color: #6b7280; }
+  .tab-inactive:hover { color: #d1d5db; }
+  .table-row:hover { background: rgba(255,255,255,0.02); }
+  .action-card { transition: all 0.2s; }
+  .action-card:hover { border-color: rgba(245,158,11,0.4); transform: translateY(-1px); }
+  .action-card:active { transform: translateY(0); }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+</style>
+</head>
+<body>
+<!-- NAV -->
+<div class="border-b border-gray-800/60 bg-gray-950/95 backdrop-blur-sm sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center">
+        <span class="text-amber-400 font-bold">W</span>
+      </div>
+      <div>
+        <div class="text-sm font-bold text-white">MSP Discovery Engine</div>
+        <div class="text-[10px] text-gray-600">WinTech Partners × Bizcise</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      <div class="flex gap-1" id="tabs">
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-3 py-1.5 rounded-md text-xs font-medium tab-active">Dashboard</button>
+        <button onclick="switchTab('map')" id="tab-map" class="px-3 py-1.5 rounded-md text-xs font-medium tab-inactive">Map</button>
+        <button onclick="switchTab('discover')" id="tab-discover" class="px-3 py-1.5 rounded-md text-xs font-medium tab-inactive">Discover</button>
+        <button onclick="switchTab('data')" id="tab-data" class="px-3 py-1.5 rounded-md text-xs font-medium tab-inactive">Data</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-600"></div>
+        <span id="status-text" class="text-[10px] text-gray-600">Connecting...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 py-5">
+  <!-- DASHBOARD TAB -->
+  <div id="page-dashboard">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6" id="stat-cards"></div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+      <div class="bg-gray-900/40 border border-gray-800/40 rounded-xl p-4">
+        <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-3">By Category</div>
+        <canvas id="chart-category" height="220"></canvas>
+      </div>
+      <div class="bg-gray-900/40 border border-gray-800/40 rounded-xl p-4">
+        <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-3">PE Platforms</div>
+        <canvas id="chart-pe" height="260"></canvas>
+      </div>
+      <div class="bg-gray-900/40 border border-gray-800/40 rounded-xl p-4">
+        <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-3">Top States</div>
+        <canvas id="chart-states" height="260"></canvas>
+      </div>
+    </div>
+    <div class="bg-gray-900/40 border border-gray-800/40 rounded-xl p-4">
+      <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-3">Recent Discovery Runs</div>
+      <div id="runs-list" class="space-y-1.5"></div>
+    </div>
+  </div>
+
+  <!-- MAP TAB -->
+  <div id="page-map" class="hidden">
+    <div class="bg-gray-900/30 border border-gray-800/40 rounded-xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <div class="text-[10px] text-gray-500 uppercase tracking-widest">Geographic Distribution</div>
+        <div class="text-xs text-gray-600" id="map-count"></div>
+      </div>
+      <svg id="us-map" viewBox="120 60 920 540" class="w-full" style="height:480px;filter:drop-shadow(0 0 20px rgba(59,130,246,0.12))"></svg>
+      <div id="map-states" class="grid grid-cols-5 md:grid-cols-10 gap-1.5 mt-4"></div>
+    </div>
+  </div>
+
+  <!-- DISCOVER TAB -->
+  <div id="page-discover" class="hidden">
+    <div id="discover-msg" class="hidden rounded-lg px-4 py-3 text-sm mb-4"></div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="discover-actions"></div>
+  </div>
+
+  <!-- DATA TAB -->
+  <div id="page-data" class="hidden">
+    <div class="flex flex-wrap gap-2 mb-4">
+      <input type="text" id="data-search" placeholder="Search name, city, PE parent..." class="flex-1 min-w-[200px] bg-gray-900 border border-gray-700 rounded-lg px-4 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-amber-500/60" oninput="renderTable()">
+      <select id="data-cat" class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" onchange="renderTable()">
+        <option value="">All Categories</option>
+      </select>
+      <select id="data-state" class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" onchange="renderTable()">
+        <option value="">All States</option>
+      </select>
+      <a id="export-btn" href="/api/export" target="_blank" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium transition inline-flex items-center gap-1">Export CSV ↓</a>
+    </div>
+    <div class="text-xs text-gray-600 mb-2" id="data-count"></div>
+    <div class="bg-gray-900/40 border border-gray-800/40 rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead><tr class="border-b border-gray-800 text-left">
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">Name</th>
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">City</th>
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">ST</th>
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">Category</th>
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">Conf</th>
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">PE Parent</th>
+            <th class="px-3 py-2.5 text-gray-500 font-medium text-[10px] uppercase tracking-wider">Sources</th>
+          </tr></thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const CAT_COLORS = {pe_subsidiary:'#f59e0b',traditional_msp:'#3b82f6',datacenter_msp:'#06b6d4',copier_msp:'#8b5cf6',telecom_msp:'#14b8a6',var_evolved:'#f97316',security_integrator_msp:'#ef4444',accounting_msp:'#10b981'};
+const CAT_LABELS = {pe_subsidiary:'PE-Owned',traditional_msp:'Traditional MSP',datacenter_msp:'Data Center',copier_msp:'Copier/Print',telecom_msp:'Telecom/ISP',var_evolved:'Evolved VAR',security_integrator_msp:'Security/AV',accounting_msp:'Accounting'};
+const STATE_XY = {AL:[32.8,-86.8],AK:[64,-153],AZ:[34.2,-111.6],AR:[34.8,-92.2],CA:[37,-120],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],FL:[28.6,-82.4],GA:[32.7,-83.5],HI:[20.8,-156.3],ID:[44.1,-114.6],IL:[40,-89.2],IN:[39.8,-86.2],IA:[42,-93.5],KS:[38.5,-98.3],KY:[37.8,-85.7],LA:[31,-92],ME:[45.4,-69],MD:[39.1,-76.8],MA:[42.3,-71.8],MI:[43.3,-84.5],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.1,-74.7],NM:[34.5,-106],NY:[42.5,-75.5],NC:[35.5,-79.4],ND:[47.5,-100.5],OH:[40.4,-82.8],OK:[35.5,-97.5],OR:[44,-120.5],PA:[40.8,-77.6],RI:[41.7,-71.5],SC:[34,-81],SD:[44.5,-100.2],TN:[35.8,-86.4],TX:[31.5,-99.4],UT:[39.3,-111.7],VT:[44.1,-72.6],VA:[37.5,-78.9],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.7],WY:[43,-107.6],DC:[38.9,-77]};
+
+let stats = {}, msps = [], runs = [], charts = {};
+
+async function fetchAll() {
+  try {
+    const [sR, mR, rR] = await Promise.all([
+      fetch(API+'/api/stats').then(r=>r.json()),
+      fetch(API+'/api/msps?limit=1000').then(r=>r.json()),
+      fetch(API+'/api/runs').then(r=>r.json()),
+    ]);
+    stats = sR.stats || {};
+    msps = mR.msps || [];
+    runs = rR.runs || [];
+    document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500 live-dot';
+    document.getElementById('status-text').textContent = `Live — ${msps.length} MSPs`;
+    render();
+  } catch(e) {
+    document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+    document.getElementById('status-text').textContent = 'Disconnected';
+  }
+}
+
+function animateValue(el, end, dur=1000) {
+  let start = 0, startTime = null;
+  function step(ts) {
+    if (!startTime) startTime = ts;
+    const p = Math.min((ts-startTime)/dur, 1);
+    const eased = 1 - Math.pow(1-p, 3);
+    el.textContent = Math.round(start + (end-start)*eased).toLocaleString();
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function render() {
+  renderStats();
+  renderCharts();
+  renderRuns();
+  renderMap();
+  renderDiscover();
+  renderFilters();
+  renderTable();
+}
+
+function renderStats() {
+  const cards = [
+    {l:'Total MSPs',v:parseInt(stats.total_unique||0),c:'text-white',g:'from-blue-500/20'},
+    {l:'PE-Owned',v:parseInt(stats.pe_subsidiary||0),c:'text-amber-400',g:'from-amber-500/20'},
+    {l:'High Confidence',v:parseInt(stats.high_confidence||0),c:'text-emerald-400',g:'from-emerald-500/20'},
+    {l:'PE Platforms',v:parseInt(stats.pe_platforms||0),c:'text-violet-400',g:'from-violet-500/20'},
+    {l:'States',v:parseInt(stats.states_covered||0),c:'text-blue-400',g:'from-blue-500/20'},
+  ];
+  const el = document.getElementById('stat-cards');
+  el.innerHTML = cards.map((s,i) => `<div class="bg-gradient-to-b ${s.g} to-transparent border border-gray-800/60 rounded-xl p-4 stat-val" style="animation-delay:${i*100}ms">
+    <div class="text-3xl font-bold ${s.c}" id="stat-${i}">0</div>
+    <div class="text-[10px] text-gray-500 uppercase tracking-widest mt-1">${s.l}</div>
+  </div>`).join('');
+  cards.forEach((s,i) => animateValue(document.getElementById('stat-'+i), s.v));
+}
+
+function renderCharts() {
+  // Category pie
+  const catCounts = {};
+  msps.forEach(m => { catCounts[m.category] = (catCounts[m.category]||0)+1; });
+  const catEntries = Object.entries(catCounts).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+
+  if (charts.cat) charts.cat.destroy();
+  charts.cat = new Chart(document.getElementById('chart-category'), {
+    type: 'doughnut',
+    data: { labels: catEntries.map(([k])=>CAT_LABELS[k]||k), datasets: [{ data: catEntries.map(([,v])=>v), backgroundColor: catEntries.map(([k])=>CAT_COLORS[k]||'#6b7280'), borderWidth: 0 }] },
+    options: { responsive:true, plugins:{ legend:{ position:'bottom', labels:{ color:'#9ca3af', font:{size:10}, padding:8, boxWidth:10 }}}, cutout:'60%' }
+  });
+
+  // PE bar
+  const peCounts = {};
+  msps.forEach(m => { if(m.pe_parent) peCounts[m.pe_parent] = (peCounts[m.pe_parent]||0)+1; });
+  const peEntries = Object.entries(peCounts).sort((a,b)=>b[1]-a[1]);
+
+  if (charts.pe) charts.pe.destroy();
+  charts.pe = new Chart(document.getElementById('chart-pe'), {
+    type: 'bar',
+    data: { labels: peEntries.map(([k])=>k.split('/')[0].trim()), datasets: [{ data: peEntries.map(([,v])=>v), backgroundColor:'#f59e0b', borderRadius:4 }] },
+    options: { indexAxis:'y', responsive:true, plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:'#6b7280',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}}, y:{ticks:{color:'#9ca3af',font:{size:10}},grid:{display:false}} } }
+  });
+
+  // States bar
+  const stCounts = {};
+  msps.forEach(m => { if(m.state) stCounts[m.state] = (stCounts[m.state]||0)+1; });
+  const stEntries = Object.entries(stCounts).sort((a,b)=>b[1]-a[1]).slice(0,15);
+
+  if (charts.states) charts.states.destroy();
+  charts.states = new Chart(document.getElementById('chart-states'), {
+    type: 'bar',
+    data: { labels: stEntries.map(([k])=>k), datasets: [{ data: stEntries.map(([,v])=>v), backgroundColor:'#3b82f6', borderRadius:4 }] },
+    options: { responsive:true, plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:'#6b7280',font:{size:10}},grid:{display:false}}, y:{ticks:{color:'#6b7280',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}} } }
+  });
+}
+
+function renderRuns() {
+  const el = document.getElementById('runs-list');
+  if (!runs.length) { el.innerHTML = '<div class="text-xs text-gray-600">No runs yet — go to Discover tab</div>'; return; }
+  el.innerHTML = runs.slice(0,8).map(r => {
+    const dot = r.status==='complete'?'bg-emerald-500':r.status==='running'?'bg-amber-500 animate-pulse':'bg-gray-600';
+    const time = r.completed_at ? new Date(r.completed_at).toLocaleString() : '...';
+    return `<div class="flex items-center gap-3 text-xs bg-gray-800/20 rounded-lg px-3 py-2">
+      <div class="w-2 h-2 rounded-full ${dot}"></div>
+      <span class="text-white font-medium w-40 truncate">${r.strategy_name}</span>
+      <span class="text-gray-500 flex-1 truncate">${r.source_name}</span>
+      <span class="text-emerald-400">${r.msps_new||0} new</span>
+      <span class="text-gray-600">${r.msps_found||0} total</span>
+      <span class="text-gray-700 text-[10px]">${time}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderMap() {
+  const stCounts = {};
+  msps.forEach(m => { if(m.state) stCounts[m.state] = (stCounts[m.state]||0)+1; });
+  const max = Math.max(1, ...Object.values(stCounts));
+  document.getElementById('map-count').textContent = msps.length + ' MSPs across ' + Object.keys(stCounts).length + ' states';
+
+  const svg = document.getElementById('us-map');
+  svg.innerHTML = Object.entries(STATE_XY).map(([st,[lat,lng]]) => {
+    const x = ((lng+130)/65)*850+140, y = ((50-lat)/28)*480+80;
+    const c = stCounts[st]||0;
+    const int = c>0 ? 0.3+(c/max)*0.7 : 0;
+    const r = c>0 ? 4+(c/max)*14 : 2.5;
+    let html = '';
+    if(c>0) {
+      html += `<circle cx="${x}" cy="${y}" r="${r+8}" fill="rgba(59,130,246,${int*0.15})"/>`;
+      html += `<circle cx="${x}" cy="${y}" r="${r+4}" fill="rgba(59,130,246,${int*0.25})"/>`;
+    }
+    html += `<circle cx="${x}" cy="${y}" r="${r}" fill="${c>0?`rgba(59,130,246,${int})`:'rgba(255,255,255,0.08)'}" stroke="${c>0?'rgba(59,130,246,0.6)':'rgba(255,255,255,0.05)'}" stroke-width="${c>0?1.5:0.5}"/>`;
+    if(c>2) html += `<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="${r>8?9:7}" font-weight="bold">${c}</text>`;
+    else if(c===0) html += `<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" fill="rgba(255,255,255,0.15)" font-size="6">${st}</text>`;
+    return html;
+  }).join('');
+
+  const topSt = Object.entries(stCounts).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  document.getElementById('map-states').innerHTML = topSt.map(([s,c]) =>
+    `<div class="bg-gray-800/40 rounded px-2 py-1.5 text-center"><div class="text-sm font-bold text-blue-400">${c}</div><div class="text-[9px] text-gray-600">${s}</div></div>`
+  ).join('');
+}
+
+function renderDiscover() {
+  const actions = [
+    {label:'Load PE Map',desc:'103 PE-owned MSPs — instant',endpoint:'/api/discover/pe-map',body:{},icon:'🏛️'},
+    {label:'Top 15 US Cities',desc:'Google Maps sweep across major metros',endpoint:'/api/discover/google-maps/batch',body:{cities:[
+      {city:'New York',state:'NY'},{city:'Los Angeles',state:'CA'},{city:'Chicago',state:'IL'},{city:'Houston',state:'TX'},{city:'Phoenix',state:'AZ'},
+      {city:'Dallas',state:'TX'},{city:'Atlanta',state:'GA'},{city:'Miami',state:'FL'},{city:'Seattle',state:'WA'},{city:'Denver',state:'CO'},
+      {city:'Nashville',state:'TN'},{city:'Charlotte',state:'NC'},{city:'Portland',state:'OR'},{city:'Austin',state:'TX'},{city:'San Francisco',state:'CA'}
+    ]},icon:'🗺️'},
+    {label:'Job Board — RMM/PSA Tools',desc:'Companies hiring ConnectWise, Datto, NinjaRMM roles',endpoint:'/api/discover/job-boards',body:{keywords:['ConnectWise','Datto RMM','NinjaRMM','Kaseya VSA','Autotask']},icon:'💼'},
+    {label:'Job Board — MSP Roles',desc:'Companies hiring NOC, vCIO, Service Desk roles',endpoint:'/api/discover/job-boards',body:{keywords:['NOC Technician','vCIO','Managed Services Engineer','Service Desk Engineer']},icon:'👔'},
+  ];
+  document.getElementById('discover-actions').innerHTML = actions.map((a,i) =>
+    `<button onclick="runDiscovery('${a.endpoint}',${JSON.stringify(a.body).replace(/"/g,'&quot;')})" class="text-left bg-gray-900/40 border border-gray-800/40 rounded-xl p-5 action-card">
+      <div class="flex items-center gap-3"><span class="text-2xl">${a.icon}</span><div>
+        <div class="text-sm font-semibold text-white">${a.label}</div>
+        <div class="text-xs text-gray-500 mt-0.5">${a.desc}</div>
+      </div></div>
+    </button>`
+  ).join('');
+}
+
+async function runDiscovery(endpoint, body) {
+  const msg = document.getElementById('discover-msg');
+  msg.className = 'rounded-lg px-4 py-3 text-sm mb-4 bg-amber-500/10 border border-amber-500/20 text-amber-400 animate-pulse';
+  msg.textContent = 'Running discovery...';
+  msg.classList.remove('hidden');
+
+  try {
+    const res = await fetch(API+endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    const data = await res.json();
+    msg.className = 'rounded-lg px-4 py-3 text-sm mb-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400';
+    msg.textContent = `✓ ${data.inserted||0} new MSPs discovered, ${data.updated||0} updated, ${data.total||0} processed`;
+    await fetchAll();
+  } catch(e) {
+    msg.className = 'rounded-lg px-4 py-3 text-sm mb-4 bg-red-500/10 border border-red-500/20 text-red-400';
+    msg.textContent = '✗ Error: ' + e.message;
+  }
+}
+
+function renderFilters() {
+  const cats = [...new Set(msps.map(m=>m.category).filter(Boolean))].sort();
+  const sts = [...new Set(msps.map(m=>m.state).filter(Boolean))].sort();
+  const catSel = document.getElementById('data-cat');
+  const stSel = document.getElementById('data-state');
+  const curCat = catSel.value, curSt = stSel.value;
+  catSel.innerHTML = '<option value="">All Categories</option>' + cats.map(c=>`<option value="${c}" ${c===curCat?'selected':''}>${CAT_LABELS[c]||c}</option>`).join('');
+  stSel.innerHTML = '<option value="">All States</option>' + sts.map(s=>`<option value="${s}" ${s===curSt?'selected':''}>${s}</option>`).join('');
+}
+
+function renderTable() {
+  const search = (document.getElementById('data-search').value||'').toLowerCase();
+  const cat = document.getElementById('data-cat').value;
+  const st = document.getElementById('data-state').value;
+
+  const filtered = msps.filter(m => {
+    if (cat && m.category !== cat) return false;
+    if (st && m.state !== st) return false;
+    if (search && !m.name.toLowerCase().includes(search) && !(m.city||'').toLowerCase().includes(search) && !(m.pe_parent||'').toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  document.getElementById('data-count').textContent = filtered.length + ' of ' + msps.length + ' MSPs';
+
+  const confDot = c => c==='high'?'bg-emerald-500':c==='medium'?'bg-amber-500':'bg-red-500';
+  document.getElementById('data-tbody').innerHTML = filtered.slice(0,150).map(m =>
+    `<tr class="border-b border-gray-800/30 table-row">
+      <td class="px-3 py-2 text-white font-medium">${m.name}</td>
+      <td class="px-3 py-2 text-gray-400">${m.city||'—'}</td>
+      <td class="px-3 py-2 text-gray-400">${m.state||'—'}</td>
+      <td class="px-3 py-2"><span class="px-1.5 py-0.5 rounded text-[9px]" style="background:${CAT_COLORS[m.category]||'#6b7280'}22;color:${CAT_COLORS[m.category]||'#6b7280'}">${CAT_LABELS[m.category]||m.category}</span></td>
+      <td class="px-3 py-2"><span class="inline-block w-2 h-2 rounded-full ${confDot(m.confidence)}"></span></td>
+      <td class="px-3 py-2 text-amber-400/80">${m.pe_parent||'—'}</td>
+      <td class="px-3 py-2 text-gray-600 text-[10px]">${(m.discovery_sources||[]).join(', ')||'—'}</td>
+    </tr>`
+  ).join('');
+}
+
+function switchTab(name) {
+  ['dashboard','map','discover','data'].forEach(t => {
+    document.getElementById('page-'+t).classList.toggle('hidden', t!==name);
+    document.getElementById('tab-'+t).className = 'px-3 py-1.5 rounded-md text-xs font-medium ' + (t===name?'tab-active':'tab-inactive');
+  });
+}
+
+// Init
+fetchAll();
+setInterval(fetchAll, 15000); // Auto-refresh every 15s
+</script>
+</body>
+</html>
