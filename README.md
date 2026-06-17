@@ -87,4 +87,3 @@ Each scraper is a module in `src/scrapers/`. Create a new file, export a functio
 | GOOGLE_PLACES_API_KEY | Strategy 4 | Google Maps mining |
 | FIRECRAWL_API_KEY | Strategy 2 | Better vendor directory scraping |
 | OPENROUTER_API_KEY | Optional | AI classification |
-# MSP-Discovery
